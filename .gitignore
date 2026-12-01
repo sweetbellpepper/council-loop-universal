@@ -1,0 +1,15 @@
+# council-loop-universal runtime & export artifacts
+.council-loop-universal/
+.council-loop/
+dist/
+registry.json
+*.tmp
+
+# Upstream reference scratch clones
+.refs/
+
+# Node / OS / Editor junk
+node_modules/
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,15 @@
+{
+  "name": "council-loop-universal",
+  "displayName": "council-loop-universal",
+  "version": "1.2.0",
+  "description": "Cross-agent universal edition of council-loop: turn a single vague idea into an evidence-grounded, blind-reviewed, gate-verified execution proposal across Google Antigravity, WorkBuddy, Claude Code, Codex, Cursor, and any MCP-compatible Agent — 100% host model, zero external API keys.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "council-loop Contributors"
+  },
+  "suggestedPrompts": [
+    "Use council-loop-universal to turn this rough idea into an executable proposal: a lightweight loyalty & repeat-visit tool for independent specialty coffee shops, budget under $15k, MVP in 6 weeks",
+    "Use council-loop-universal to architect a production rollout plan: upgrade our 80-person B2B SaaS support desk with private AI ticket triage and engineering escalation without sending customer PII to public LLM APIs, annual TCO under $18k, 8-week launch",
+    "Use council-loop-universal lite to quickly validate and plan a micro-SaaS tracking overseas competitor pricing for SMB e-commerce brands"
+  ]
+}
