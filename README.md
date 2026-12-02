@@ -107,6 +107,33 @@ Single-prompt AI proposals fail in three predictable ways:
 
 ---
 
+## Execution Tiers: `lite` vs `standard` (Default) vs `deep`
+
+The coordinator selects the tier silently in Stage 0 based on your prompt (**zero mode-selection interruptions**). All three tiers share the exact same deterministic MCP engine (strict clickable URL validation, auto-injected clickable TOC & bidirectional citations, token-optimized blind packaging, and the 6-module / 0-placeholder / 2-round circuit-breaker gate), while scaling Stage 1 & Stage 2 subagent isolation depth:
+
+| Stage / Dimension | `lite` (Fast) | `standard` (**Default**) | `deep` (Thorough) |
+| :--- | :--- | :--- | :--- |
+| **Trigger Keywords** | Casual hint: `lite` / `quick` / `fast` | **Default** (no keyword needed) | Explicit hint: `deep` / `thorough` / `hardcore` |
+| **Total Subagent Budget** | **10–14 turns** | **16–22 turns** | **22–28 turns** |
+| **Best For** | Rapid validation, lightweight topics, latency-sensitive runs | 90% of business, product, workflow, and architecture proposals | High-stakes capital commitments, core migrations, strict compliance |
+| **━━ Stage 1: STORM Research Backbone → V1 Draft ━━** | | | |
+| **Dynamic Domain Perspectives** | **2** orthogonal roles | **3** orthogonal roles | **4** orthogonal roles |
+| **R1 Parallel Questioning** (`perspective-questioner`) | 2 parallel | 3 parallel | 4 parallel |
+| **R1 Parallel Grounded Retrieval** (`evidence-researcher`) | 2 parallel (strict clickable URLs) | 3 parallel (strict clickable URLs) | 4 parallel (strict clickable URLs) |
+| **R2 Progressive Deep-Dive** (citation-stripped + Mind Map gaps) | 2 parallel | 3 parallel | 4 parallel |
+| **R2 Deep-Dive Retrieval** (`evidence-researcher`) | **1 consolidated** researcher | **2 parallel** researchers (prevents depth dilution) | **2 parallel** researchers (split across 4 perspectives) |
+| **V1 Baseline Draft** (`proposal-drafter`) | 1 + MCP auto TOC & bidirectional refs | 1 + MCP auto TOC & bidirectional refs | 1 + MCP auto TOC & bidirectional refs |
+| **Stage 1 Subtotal** | **8 turns** (2+2+2+1+1) | **12 turns** (3+3+3+2+1) | **15 turns** (4+4+4+2+1) |
+| **━━ Stage 2: Physical Blind Review & Substantial Rewrite ━━** | | | |
+| **Physical Blind Packaging** (`prepare_blind_package`) | Strips author leaks + long URL/anchor noise | Same | Same |
+| **Review R1 Dual Blind Audit** (Decision-Maker + Field Executor) | **2** fresh isolated subagents | **2** fresh isolated subagents | **2** fresh isolated subagents |
+| **Pre-Ruling Fact-Check Reserve** (`fact_check_reserve`) | **0** (no extra web verification) | **0–2** (on-demand verification for disputed reviewer claims) | **0–3** (expanded reserve for disputed high-stakes claims) |
+| **V2 / V3 Substantial Rewrite** (`proposal-drafter`) | **0–2** (coordinator-led first; drafter optional) | **1–2** (**dedicated drafter subagent preferred** to protect coordinator context) | **2** (both rewrite rounds isolated in dedicated drafters) |
+| **Review R2 Independent Verification** (Fresh Dual Audit) | **0 or 2** (1 round typical; R2 only on `RETRY`) | **0 or 2** (triggered after major architectural/financial rewrites) | **2 (full 2-round audit standard)** (capped by 2-round breaker) |
+| **Stage 2 Subtotal** | **2–6 turns** (total 10–14) | **3–8 turns** (typical 15–20; headroom to 22) | **6–9 turns** (typical 21–24; headroom to 28) |
+
+---
+
 ## Quick Start by Agent Host
 
 **Prerequisite**: Node.js `>= 20.0.0` (zero `npm install` needed).
