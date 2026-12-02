@@ -348,18 +348,22 @@ test('4. save_draft deterministically injects TOC, section anchors, bidirectiona
     assert.equal(s1.stats.clickable_references, 3);
     assert.deepEqual(s1.stats.ghost_citations, []);
 
-    // Verify TOC links and explicit anchors
-    assert.match(renderedV1, /## Table of Contents/);
-    assert.match(renderedV1, /- \[1\. Executive Summary\]\(#sec-1\)/);
+    // Verify subordinate TOC (`###`), bold H2 entries, indented H3 entries, and explicit anchors
+    assert.match(renderedV1, /### Table of Contents/);
+    assert.match(renderedV1, /- \[\*\*1\. Executive Summary\*\*\]\(#sec-1\)/);
     assert.match(renderedV1, /  - \[3\.1 System Architecture\]\(#sec-3-1\)/);
-    assert.match(renderedV1, /- \[Evidence References\]\(#sec-refs\)/);
-    assert.match(renderedV1, /<a id="sec-3-1"><\/a>\n### 3\.1 System Architecture/);
+    assert.match(renderedV1, /- \[\*\*Evidence References\*\*\]\(#sec-refs\)/);
+    assert.match(renderedV1, /<a id="sec-3-1"><\/a>\n### 3\.1 System Architecture\n\n/);
 
-    // Verify bidirectional clickable citations & clickable external/local URLs
-    assert.match(renderedV1, /<a id="cite-1"><\/a>\[\[1\]\]\(#ref-1\)/);
-    assert.match(renderedV1, /\[\[1\]\]\(#ref-1\)\[\[2\]\]\(#ref-2\)/);
+    // Verify grouped superscript bidirectional clickable citations & clickable external/local URLs
+    assert.match(renderedV1, /<sup><a id="cite-1"><\/a>\[\[1\]\]\(#ref-1\)<\/sup>/);
+    assert.match(renderedV1, /<sup>\[\[1\]\]\(#ref-1\)\[\[2\]\]\(#ref-2\)<\/sup>/);
     assert.match(renderedV1, /- <a id="ref-1"><\/a>\*\*\[1\]\*\* .* \[Square Loyalty Benchmark Report\]\(https:\/\/squareup\.com\/.*\) \[↩\]\(#cite-1\)/);
     assert.match(renderedV1, /- <a id="ref-3"><\/a>\*\*\[3\]\*\* .* \[Local Pilot Notes\]\(file:\/\/\/.*local-notes\.md\) \[↩\]\(#cite-3\)/);
+
+    // Verify currency `$` before digits is safely escaped to prevent KaTeX math corruption
+    assert.match(renderedV1, /\\\$15k/);
+    assert.match(renderedV1, /\\\$15,000/);
 
     // Verify inline code and fenced code blocks were NOT corrupted
     assert.match(renderedV1, /Inline code `\[1\]` must stay untouched\./);
@@ -384,7 +388,7 @@ test('4. save_draft deterministically injects TOC, section anchors, bidirectiona
     const zhSaved = saveDraft({ run_id: zhRun.run_id, version: 1, content: buildChineseProposal() });
     const zhRendered = fs.readFileSync(zhSaved.draft_path, 'utf8');
     assert.equal(zhSaved.stats.language, 'zh');
-    assert.match(zhRendered, /## 目录/);
+    assert.match(zhRendered, /### 目录/);
     assert.match(zhRendered, /## 参考证据索引/);
   } finally {
     env.cleanup();
@@ -435,11 +439,13 @@ test('5. prepare_blind_package strips leaked author meta-blocks, compacts long U
     assert.match(pkg.package_content, /Square Loyalty Benchmark Report \(squareup\.com\)/);
     assert.doesNotMatch(pkg.package_content, /utm_source=test/);
 
-    // Candidate body keeps TOC for navigation but strips HTML anchor clutter & duplicate trailing refs
-    assert.match(pkg.package_content, /## Table of Contents/);
+    // Candidate body keeps TOC for navigation but strips HTML anchor clutter, superscript wrappers & duplicate trailing refs
+    assert.match(pkg.package_content, /### Table of Contents/);
     assert.doesNotMatch(pkg.package_content, /<a id="sec-1"><\/a>/);
     assert.doesNotMatch(pkg.package_content, /<a id="cite-1"><\/a>/);
     assert.doesNotMatch(pkg.package_content, /<a id="ref-1"><\/a>/);
+    assert.doesNotMatch(pkg.package_content, /<sup>/);
+    assert.match(pkg.package_content, /\$15k/);
   } finally {
     env.cleanup();
   }
@@ -720,6 +726,100 @@ test('8. Stdio MCP Server supports Content-Length framing with multi-byte UTF-8 
     assert.equal(unknown.error.code, -32602);
   } finally {
     child.kill();
+    env.cleanup();
+  }
+});
+
+test('9. Final deliverable readability formatter enforces heading spacing, currency $ escaping, inline/table parallel breaks, Chinese H2 gate PASS, and strict idempotency', () => {
+  const env = makeTempEnv();
+  try {
+    const { run_id } = initRun({
+      task_slug: 'readability-hygiene',
+      raw_idea: '新加坡出海方案排版测试',
+      workspace_root: env.tmpBase,
+    });
+
+    addEvidence({
+      run_id,
+      claim: 'Singapore SCT covers B2B claims up to S$20,000 (or S$30,000 with consent).',
+      source_title: 'Singapore State Courts S$20,000 Guide',
+      source_url: 'https://www.judiciary.gov.sg/civil/file-small-claim',
+      category: 'regulation',
+    });
+    addEvidence({
+      run_id,
+      claim: 'Standard air freight rate from China to Singapore averages $2.50-$3.50/kg.',
+      source_title: 'Freight Benchmark',
+      source_url: 'https://example.com/freight',
+      category: 'pricing',
+    });
+
+    const rawZh = [
+      '# 跨境冷启动执行方案',
+      '',
+      '## 一、执行摘要',
+      '### 1.1 核心结论',
+      '本方案预算上限 S$20,001–S$30,000（行内代码 `$100` 与数学公式 $x+y$ 不应被破坏），核心要点如下 [1][2]：',
+      '1. **第一项长条目用于验证松散列表留白**：这是一段超过八十五个可见字符的较长核心战略阐述，包含完整的数据口径、预算边界、合规依据以及可验证的落地动作说明，避免上下条黏连 [1]。',
+      '2. **第二项长条目同样具备高信息密度**：另一段超过八十五个可见字符的并列要点，验证两条长并列条目之间会自动插入自然空行而不影响任何原始信息密度 [2]。',
+      '',
+      '## 二、核心路线取舍与理由',
+      '### 2.1 否决核心依据',
+      '1. **否决竞品路线**：存在三大硬伤：① **清关死结**：无法办理样品暂准进口 [1]；② **周期过长**：海运长达 45 天击穿窗口 [2]；③ **成本倒挂**：隐性税费过高（参见括号内①+②组合不受误拆）。',
+      '',
+      '## 三、详尽主体落地方案',
+      '#### （1）紧贴正文的四级标题应自动补空行',
+      '依据官方规则 [1]：① 正常B2B开票不收本地税；② 个人买方按实计入总包。',
+      '```txt',
+      '代码块内 $500 与 ① A；② B 必须保持原样',
+      '```',
+      '',
+      '## 四、分阶段路线图与验收里程碑',
+      '### 4.1 Phase 1（Day 1–30）：合规与冷启动',
+      '完成主体设立、检测送样与首批客户邀约，验收标准为取得检测报告并锁定 12 家面访日程 [1]。',
+      '',
+      '## 五、关键风险矩阵与触发式兜底预案',
+      '| 编号 | 风险 | 触发条件（IF） | 兜底预案（THEN） |',
+      '| :--- | :--- | :--- | :--- |',
+      '| **R-01** | 违约与账期风险 | `IF` 逾期超 10 天；或余额低于 S$5,000；或KYC未批 | `THEN` ① 立即暂停发货；② 启动 S$20,000–S$30,000 调解 [1]；③ 切换备用通道 [2] |',
+      '',
+      '## 六、默认假设与待拍板清单',
+      '### 6.1 表 1：阶段 0 锁定默认假设',
+      '默认团队 2–5 人、增量预算 RMB 30–50 万，待拍板项为 Day 3 确认首期预算档位与收款主体 [1]。',
+      '',
+    ].join('\n');
+
+    const v1 = saveDraft({ run_id, version: 1, content: rawZh });
+    const rendered1 = fs.readFileSync(v1.draft_path, 'utf8');
+
+    assert.match(rendered1, /### 目录/);
+    assert.match(rendered1, /- \[\*\*一、执行摘要\*\*\]\(#sec-1\)/);
+    assert.match(rendered1, /  - \[1\.1 核心结论\]\(#sec-1-1\)/);
+    assert.match(rendered1, /#### （1）紧贴正文的四级标题应自动补空行\n\n依据官方规则/);
+    assert.match(rendered1, /S\\\$20,001–S\\\$30,000/);
+    assert.match(rendered1, /行内代码 `\$100` 与数学公式 \$x\+y\$ 不应被破坏/);
+    assert.match(rendered1, /代码块内 \$500 与 ① A；② B 必须保持原样/);
+    assert.match(rendered1, /Singapore State Courts S\\\$20,000 Guide/);
+    assert.match(rendered1, /1\. \*\*否决竞品路线\*\*：存在三大硬伤：\n   - ① \*\*清关死结\*\*：/);
+    assert.match(rendered1, /\n   - ② \*\*周期过长\*\*：/);
+    assert.match(rendered1, /\n   - ③ \*\*成本倒挂\*\*：.*（参见括号内①\+②组合不受误拆）。/);
+    assert.match(rendered1, /依据官方规则<sup>\[\[1\]\]\(#ref-1\)<\/sup>：\n- ① 正常B2B开票不收本地税；\n- ② 个人买方按实计入总包。/);
+    assert.match(rendered1, /逾期超 10 天；<br>或余额低于 S\\\$5,000；<br>或KYC未批/);
+    assert.match(rendered1, /① 立即暂停发货；<br>② 启动 S\\\$20,000–S\\\$30,000 调解/);
+    assert.match(rendered1, /；<br>③ 切换备用通道/);
+    assert.match(rendered1, /避免上下条黏连<sup>\[\[1\]\]\(#ref-1\)<\/sup>。\n\n2\. \*\*第二项长条目/);
+
+    prepareBlindPackage({ run_id, version: 1 });
+    const v2 = saveDraft({ run_id, version: 2, content: rendered1 });
+    const rendered2 = fs.readFileSync(v2.draft_path, 'utf8');
+    assert.equal(rendered2, rendered1);
+
+    const gate = validateGate({ run_id, version: 2, blockers_count: 0 });
+    assert.equal(gate.status, 'PASS');
+    assert.equal(gate.checks.required_modules.passed, true);
+    assert.equal(gate.checks.citation_integrity.passed, true);
+    assert.equal(gate.checks.navigation.passed, true);
+  } finally {
     env.cleanup();
   }
 });
